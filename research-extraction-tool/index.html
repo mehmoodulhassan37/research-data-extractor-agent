@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Research Data Extraction & Validation Specialist</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- SheetJS for Excel Exports -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+    
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div id="app">
+        <!-- Header -->
+        <header>
+            <div class="brand">
+                <h1 id="app-title">Research Data Extractor</h1>
+                <div class="subtitle">Multi-Source Harvesting, Disambiguation & Validation (PubMed, CrossRef, OpenAlex)</div>
+            </div>
+            <div class="actions-bar">
+                <button id="btn-export" class="btn btn-secondary" disabled>
+                    <svg style="width:16px;height:16px;fill:currentColor;" viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
+                    Export to Excel (.xlsx)
+                </button>
+            </div>
+        </header>
+
+        <!-- Notification Banner -->
+        <div class="notification" id="banner-notification">
+            <svg style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            <span>Welcome! Double-click any title, journal, or notes in the table to edit. Click author names to toggle highlighting.</span>
+        </div>
+
+        <!-- Main Workspace Grid -->
+        <div class="main-grid">
+            <!-- Sidebar Panel: Inputs -->
+            <aside class="panel">
+                <div class="panel-title">
+                    <svg style="width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    Search Profile
+                </div>
+                
+                <div class="form-group">
+                    <label for="author-name">Target Author Name</label>
+                    <div class="input-wrapper">
+                        <input type="text" id="author-name" placeholder="e.g. Nighat Javed" value="Nighat Javed" required>
+                    </div>
+                    <div class="search-hint">Full name or standard published format.</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="author-email">Target Email Address</label>
+                    <div class="input-wrapper">
+                        <input type="text" id="author-email" placeholder="e.g. nighat.javed@aku.edu" value="">
+                    </div>
+                    <div class="search-hint">Matches institutional emails in paper metadata.</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="author-orcid">ORCID (Optional)</label>
+                    <div class="input-wrapper">
+                        <input type="text" id="author-orcid" placeholder="e.g. 0000-0002-1825-0097" value="">
+                    </div>
+                    <div class="search-hint">Provides absolute verification.</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="affiliation">Affiliation Filter</label>
+                    <div class="input-wrapper">
+                        <input type="text" id="affiliation" placeholder="e.g. Aga Khan" value="Aga Khan University">
+                    </div>
+                    <div class="search-hint">Primary institutional keyword.</div>
+                </div>
+
+                <button id="btn-search" class="btn btn-primary" style="margin-top: 1rem;">
+                    <svg style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    Start Harvesting
+                </button>
+                
+                <div class="error-banner hidden" id="error-msg"></div>
+            </aside>
+
+            <!-- Main Panel: Data Workbench -->
+            <main style="display: flex; flex-direction: column; gap: 1.5rem;">
+                
+                <!-- Stat Cards -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">Total Found</div>
+                        <div class="stat-val" id="stat-total">0</div>
+                    </div>
+                    <div class="stat-card verified">
+                        <div class="stat-label">Verified (High)</div>
+                        <div class="stat-val" id="stat-verified">0</div>
+                    </div>
+                    <div class="stat-card review">
+                        <div class="stat-label">Needs Review</div>
+                        <div class="stat-val" id="stat-review">0</div>
+                    </div>
+                    <div class="stat-card excluded">
+                        <div class="stat-label">Excluded</div>
+                        <div class="stat-val" id="stat-excluded">0</div>
+                    </div>
+                </div>
+
+                <!-- Workbench Table Panel -->
+                <section class="panel" style="padding: 1.5rem;">
+                    <div class="workbench-header">
+                        <!-- Filters -->
+                        <div class="tabs">
+                            <button class="tab-btn active" id="tab-all" onclick="switchTab('all')">All</button>
+                            <button class="tab-btn" id="tab-verified" onclick="switchTab('verified')">Verified</button>
+                            <button class="tab-btn" id="tab-review" onclick="switchTab('review')">Needs Review</button>
+                            <button class="tab-btn" id="tab-excluded" onclick="switchTab('excluded')">Excluded</button>
+                        </div>
+                        
+                        <!-- Actions & Inner Search -->
+                        <div class="actions-bar">
+                            <div class="table-filter-wrapper">
+                                <input type="text" id="table-search" placeholder="Filter results by keyword..." oninput="filterTable()">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Table Container -->
+                    <div class="table-container" id="table-section">
+                        <!-- Loading State -->
+                        <div class="loader-container hidden" id="loading-spinner">
+                            <div class="spinner"></div>
+                            <div style="font-weight: 500; color: var(--text-primary);" id="loading-text">Harvesting works...</div>
+                            <div style="font-size:0.8rem; color: var(--text-muted);" id="loading-subtext">Connecting to PubMed, CrossRef, and OpenAlex</div>
+                            <div class="progress-track">
+                                <div class="progress-bar" id="progress-bar"></div>
+                            </div>
+                        </div>
+
+                        <!-- Empty State -->
+                        <div class="empty-placeholder" id="empty-placeholder">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                            <div>No data harvested yet. Set search profile and click "Start Harvesting" above.</div>
+                        </div>
+
+                        <!-- Main Grid Table -->
+                        <table id="results-table" class="hidden">
+                            <thead>
+                                <tr>
+                                    <th style="width: 4%;">S.No</th>
+                                    <th style="width: 10%;">Confidence</th>
+                                    <th style="width: 12%;">Verification</th>
+                                    <th style="width: 25%;">Title</th>
+                                    <th style="width: 12%;">Authors</th>
+                                    <th style="width: 12%;">Journal</th>
+                                    <th style="width: 8%;">Year</th>
+                                    <th style="width: 10%;">Role</th>
+                                    <th style="width: 7%;">DOI/URL</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- JS Row Injection -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- Core App Logic -->
+    <script src="js/app.js"></script>
+</body>
+
+</html>
